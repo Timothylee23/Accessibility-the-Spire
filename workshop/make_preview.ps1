@@ -1,4 +1,6 @@
-param([string]$OutPath)
+# Draws the Workshop preview image (workshop\image.png).
+# Usage: powershell -ExecutionPolicy Bypass -File workshop\make_preview.ps1
+param([string]$OutPath = (Join-Path $PSScriptRoot "image.png"))
 Add-Type -AssemblyName System.Drawing
 
 $size = 1024

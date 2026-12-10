@@ -1,59 +1,51 @@
-# Uploads Accessibility Pack to the Steam Workshop.
+# Uploads Accessibility Pack to the Steam Workshop with ModUploader.
 #
-# Run it from PowerShell with the game closed:
+# Run it from PowerShell with the game closed and Steam running:
 #     powershell -ExecutionPolicy Bypass -File workshop\upload.ps1
 #
-# What it does:
-# 1. Builds the mod (Release) and copies the files the game needs into workshop\content.
-# 2. Checks for workshop\preview.png and SteamCMD.
-# 3. Runs SteamCMD. SteamCMD asks for your Steam password and Steam Guard code itself;
-#    this script never sees them.
-#
-# After the first upload SteamCMD writes the new item's id into item.vdf
-# ("publishedfileid"), so later runs update the same Workshop item.
+# ModUploader signs in through the running Steam app, so no password is needed.
+# It reads workshop.json (title, description, visibility, change note), image.png and
+# the content folder, and updates the item whose id is in mod_id.txt.
+
+param([string]$Uploader = "C:\Users\there\sts2-mod-uploader\ModUploader.exe")
 
 $ErrorActionPreference = "Stop"
 $workshop = $PSScriptRoot
 $repo = Split-Path $workshop -Parent
-$steamCmd = "C:\steamcmd\steamcmd.exe"
 
 if (Get-Process | Where-Object { $_.ProcessName -like "*SlayTheSpire*" }) {
     Write-Host "Close Slay the Spire 2 first (the build can't replace the mod file while the game runs)." -ForegroundColor Red
     exit 1
 }
+if (-not (Get-Process -Name "steam" -ErrorAction SilentlyContinue)) {
+    Write-Host "Start Steam first: ModUploader uploads through the Steam app." -ForegroundColor Red
+    exit 1
+}
+if (-not (Test-Path $Uploader)) {
+    Write-Host "ModUploader not found at $Uploader. Pass its path with -Uploader." -ForegroundColor Red
+    exit 1
+}
 
-# 1. Build and package
+# Build and package the files the game needs.
 Write-Host "Building..."
 dotnet build "$repo\AccessibilityPack\AccessibilityPack.csproj" -c Release -v quiet
 if ($LASTEXITCODE -ne 0) {
     Write-Host "Build failed." -ForegroundColor Red
     exit 1
 }
-$content = Join-Path $workshop "content\AccessibilityPack"
-if (Test-Path (Join-Path $workshop "content")) {
-    Remove-Item (Join-Path $workshop "content") -Recurse -Force
+$contentRoot = Join-Path $workshop "content"
+$content = Join-Path $contentRoot "AccessibilityPack"
+if (Test-Path $contentRoot) {
+    Remove-Item $contentRoot -Recurse -Force
 }
 New-Item -ItemType Directory -Force $content | Out-Null
 Copy-Item "$repo\AccessibilityPack\.godot\mono\temp\bin\Release\AccessibilityPack.dll" $content
 Copy-Item "$repo\AccessibilityPack\AccessibilityPack.json" $content
-Write-Host "Packaged:"
-Get-ChildItem $content | ForEach-Object { Write-Host "  $($_.Name)" }
 
-# 2. Checks
-$preview = Join-Path $workshop "preview.png"
-if (-not (Test-Path $preview)) {
-    Write-Host "Missing workshop\preview.png (a square PNG under 1 MB)." -ForegroundColor Red
-    exit 1
+# ModUploader expects to run from its own folder (it reads steam_appid.txt there).
+Push-Location (Split-Path $Uploader -Parent)
+try {
+    & $Uploader upload -w $workshop
+} finally {
+    Pop-Location
 }
-if ((Get-Item $preview).Length -ge 1MB) {
-    Write-Host "workshop\preview.png must be under 1 MB." -ForegroundColor Red
-    exit 1
-}
-if (-not (Test-Path $steamCmd)) {
-    Write-Host "SteamCMD not found at $steamCmd. See workshop\UPLOAD.md, step 1." -ForegroundColor Red
-    exit 1
-}
-
-# 3. Upload
-$user = Read-Host "Steam username"
-& $steamCmd +login $user +workshop_build_item (Join-Path $workshop "item.vdf") +quit
