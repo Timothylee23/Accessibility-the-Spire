@@ -427,3 +427,6 @@ FodyWeavers.xsd
 
 # Decompiled game code (copyrighted; regenerate locally with ilspycmd)
 _decompiled/
+
+# Workshop upload package (rebuilt by workshop/upload.ps1)
+workshop/content/
