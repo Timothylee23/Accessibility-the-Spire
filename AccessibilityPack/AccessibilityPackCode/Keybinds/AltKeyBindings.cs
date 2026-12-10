@@ -84,6 +84,9 @@ public static class AltKeyBindings {
         if (key == Key.Escape) {
             return "Escape is reserved (it cancels).";
         }
+        if (key == Key.Backspace || key == Key.Delete) {
+            return $"{KeyName(key)} is reserved (it clears the extra key).";
+        }
         if (Enum.TryParse<Key>(ConfigStore.Current.SettingsHotkey, out Key settingsKey) && key == settingsKey) {
             return $"{KeyName(key)} opens this settings panel.";
         }

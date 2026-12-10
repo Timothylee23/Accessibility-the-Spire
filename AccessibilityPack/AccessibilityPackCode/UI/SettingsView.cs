@@ -81,7 +81,7 @@ public class SettingsView {
 
         // ---- Extra keys ----
         Root.AddChild(MakeHeader("Extra keys"));
-        Root.AddChild(MakeNote("The game's own key bindings are in Settings > Input. Here you can add a second key for each action. Click a key box, then press a key (Esc cancels)."));
+        Root.AddChild(MakeNote("The game's own key bindings are in Settings > Input. Here you can add a second key for each action. Click a key box, then press a key (Esc cancels, Backspace clears)."));
         Root.AddChild(BuildKeyGrid());
 
         // ---- Footer ----
@@ -281,7 +281,7 @@ public class SettingsView {
         CancelCapture();
         _capturingId = id;
         RefreshKeyRows();
-        SetStatus("Press a key to use as the extra key. Esc cancels.");
+        SetStatus("Press a key to use as the extra key. Esc cancels, Backspace clears.");
     }
 
     private void OnAltButtonInput(string id, Button button, InputEvent e) {
@@ -297,6 +297,10 @@ public class SettingsView {
         Key key = keyEvent.Keycode;
         if (key == Key.Escape) {
             CancelCapture();
+            return;
+        }
+        if (key == Key.Backspace || key == Key.Delete) {
+            OnClearAlt(id);
             return;
         }
         string? problem = AltKeyBindings.Validate(id, key);

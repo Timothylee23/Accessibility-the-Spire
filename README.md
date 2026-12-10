@@ -10,7 +10,7 @@
 | Intent text | Optional text tag under enemy intent icons ("Attack", "Buff"...), using the game's own translated names. |
 | Text size | Separate sliders (80–160%) for card text, tooltips, and combat numbers (HP, block, energy, power stacks, intent damage, floating damage/heal numbers). |
 | Extra keys | A second key for end turn, select card 1–10, the piles, map, peek, and cancel. The game's own rebinding (Settings > Input) stays the main binding. |
-| Settings | An **Accessibility** tab in the game's Settings screen. Also available as a pop-up: press **F10** anywhere, or use the **Accessibility settings** button in the game's mod list. Changes save immediately. |
+| Settings | An **Accessibility** tab in the game's Settings screen, built from the game's own option picker, tick box, sliders and buttons, so it matches the other tabs and works with a controller. Also available as a pop-up: press **F10** anywhere, or use the **Accessibility settings** button in the game's mod list. Changes save immediately. |
 
 Config file: `%APPDATA%\SlayTheSpire2\mod_configs\AccessibilityPack.json`
 
@@ -56,3 +56,5 @@ Most likely to break:
 - the game color values copied into `ColorRemap`
 - `MegaRichTextLabel._needsResize` and `AdjustFontSize`, used by card-text scaling
 - `AbstractIntent.IntentTitle`
+- the Settings tab: the private `_tabs` dictionary and `SwitchTabTo` method of `NSettingsTabManager`, and `NSettingsPanel.RefreshSize`
+- the tab's game-style widgets (`UI/GameWidgets.cs`): the child-node names and protected fields of `NPaginator`, `NSettingsTickbox`, `NSettingsSlider` and `NSettingsButton`. If they can't be found, the tab logs `using plain controls` and falls back to standard Godot controls, so it keeps working, only with a plainer look.

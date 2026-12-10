@@ -45,6 +45,12 @@ public static class SettingsTabPatch {
             MainFile.Logger.Warn("Settings tab: couldn't read the game's tab list; skipping the Accessibility tab.");
             return;
         }
+        if (UiDump.Enabled) {
+            UiDump.Write("tab manager", manager, 2);
+            foreach (DictionaryEntry entry in tabs) {
+                UiDump.Write($"page {((Node)entry.Value!).Name}", (Node)entry.Value!, 12);
+            }
+        }
         List<NSettingsTab> existingTabs = tabs.Keys.Cast<NSettingsTab>().ToList();
         NSettingsTab templateTab = existingTabs[existingTabs.Count - 1];
         NSettingsPanel templatePage = (NSettingsPanel)tabs[existingTabs[0]]!;
@@ -55,10 +61,24 @@ public static class SettingsTabPatch {
         tab.Deselect();
         PositionAfter(tab, existingTabs);
 
-        NSettingsPanel page = CreatePage(templatePage, out SettingsView view);
+        List<Node> gamePages = tabs.Values.Cast<Node>().ToList();
+        NSettingsPanel page = CreatePage(templatePage, gamePages, out Action refresh);
         templatePage.GetParent().AddChild(page);
+        if (UiDump.Enabled) {
+            UiDump.Write("our page", page, 8);
+        }
 
         tabs.Add(tab, page);
+        // The page works out its own height once, when it first appears in the scene
+        // (NSettingsPanel.RefreshSize), and the Settings screen scrolls by that height.
+        // Our wrapped text only gets its real height later, when the hidden page is
+        // first laid out, so measure again whenever the content's height changes.
+        VBoxContainer pageContent = page.GetNode<VBoxContainer>("VBoxContainer");
+        pageContent.MinimumSizeChanged += () => {
+            if (page.IsInsideTree()) {
+                page.CallDeferred(NSettingsPanel.MethodName.RefreshSize);
+            }
+        };
         // Clicking our tab runs the game's own (private) SwitchTabTo, like the other tabs.
         tab.Connect(NClickableControl.SignalName.Released, Callable.From<NClickableControl>(clicked => {
             Traverse.Create(manager).Method("SwitchTabTo", new object[] { tab }).GetValue();
@@ -67,7 +87,7 @@ public static class SettingsTabPatch {
         // changed them).
         page.VisibilityChanged += () => {
             if (page.Visible) {
-                view.Refresh();
+                refresh();
             }
         };
     }
@@ -90,7 +110,8 @@ public static class SettingsTabPatch {
 
     // Copy of an existing settings page, emptied, with our controls inside.
     // Copying keeps the game's page size, position and scrolling behaviour.
-    private static NSettingsPanel CreatePage(NSettingsPanel template, out SettingsView view) {
+    // "refresh" is set to the function that re-reads the settings into the controls.
+    private static NSettingsPanel CreatePage(NSettingsPanel template, List<Node> gamePages, out Action refresh) {
         int flags = (int)(Node.DuplicateFlags.Groups | Node.DuplicateFlags.Scripts | Node.DuplicateFlags.UseInstantiation);
         NSettingsPanel page = (NSettingsPanel)template.Duplicate(flags);
         page.Name = PageName;
@@ -108,13 +129,29 @@ public static class SettingsTabPatch {
                 child.Free();
             }
         }
-        foreach (Node child in content.GetChildren()) {
-            content.RemoveChild(child);
+        FreeChildren(content);
+
+        // Preferred: copies of the game's own widgets. If the game changed and a
+        // widget can't be found or copied, fall back to plain Godot controls.
+        try {
+            GameStyledView styled = new GameStyledView(new GameWidgetFactory(gamePages), content);
+            refresh = styled.Refresh;
+            return page;
+        } catch (Exception e) {
+            MainFile.Logger.Warn($"Settings tab: using plain controls, couldn't copy the game's widgets: {e.GetBaseException().Message}");
+            FreeChildren(content);
+        }
+        SettingsView view = new SettingsView(26);
+        content.AddChild(view.Root);
+        refresh = view.Refresh;
+        return page;
+    }
+
+    private static void FreeChildren(Node node) {
+        foreach (Node child in node.GetChildren()) {
+            node.RemoveChild(child);
             child.Free();
         }
-        view = new SettingsView(26);
-        content.AddChild(view.Root);
-        return page;
     }
 
     // Tab buttons are placed by hand in the game's scene (not in a container), so we
