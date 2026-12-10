@@ -424,3 +424,6 @@ FodyWeavers.xsd
 
 # Official VS Code C# Dev Kit Extension exclusion
 #*.lscache
+
+# Decompiled game code (copyrighted; regenerate locally with ilspycmd)
+_decompiled/
